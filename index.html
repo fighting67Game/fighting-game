@@ -101,7 +101,7 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
     was(L.l); for (const e of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (x) { }
     window.fgRand = s => { const c = getComputedStyle($('mess')), f = $('unity-canvas').width / Math.max(1, $('unity-canvas').clientWidth); return parseFloat([c.paddingLeft, c.paddingTop, c.paddingRight, c.paddingBottom][s]) * f || 0; };
     let bereit = false; window.fgLaden = a => { if (!bereit) { if (a >= 0) stand(.6 + .38 * a); return; } $('pille').hidden = a < 0; if (a >= 0) $('pille').textContent = (de ? 'Lädt ' : 'Loading ') + Math.round(a * 100) + ' %'; };
-    window.fgBereit = () => { bereit = true; stand(1); $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 450); };
+    window.fgBereit = () => { bereit = true; try { sessionStorage.removeItem('fgneu'); } catch (x) { } stand(1); $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 450); };
     const wach = async () => { try { if (document.visibilityState === 'visible' && navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (x) { } }; document.addEventListener('visibilitychange', wach); addEventListener('pointerdown', wach, { once: true });
     if (typeof DecompressionStream === 'undefined' || typeof WebAssembly === 'undefined') { was(L.a); return; }
     // Nur WebGPU braucht das Anhalten von WebAssembly. Ohne läuft das Spiel in allen Browsern auf demselben Weg
@@ -114,12 +114,15 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
         for (; ;) { const { done, value } = await l.read(); if (done) break; s.push(value); t[0] += value.length; zeig(); } let b = new Blob(s); const kopf = new Uint8Array(await b.slice(0, 2).arrayBuffer());
         if (kopf[0] === 31 && kopf[1] === 139) b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return URL.createObjectURL(new Blob([b], { type: art }));   // manche Server entpacken schon selbst
       };
-      const [data, code] = await Promise.all([hol('Build/d8c965917be53193f352a908104b2132.data', 'application/octet-stream'), hol('Build/b12b64f2b35c2420c3cd2b337a23e641.wasm', 'application/wasm')]); was(L.e);
-      await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'Build/e178fb40bb2fc8c3dd6ce970c4dfe445.loader.js'; s.onload = ok; s.onerror = nein; document.body.appendChild(s); });
+      const [data, code] = await Promise.all([hol('Build/3d37301dc60c2147b1775c957adab90f.data', 'application/octet-stream'), hol('Build/9f2d6db774d9f63198d04fb55240bbc7.wasm', 'application/wasm')]); was(L.e);
+      await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'Build/d7da169095c511c5cc7a5aeaa8090d48.loader.js'; s.onload = ok; s.onerror = nein; document.body.appendChild(s); });
       window.fg = await createUnityInstance($('unity-canvas'), { dataUrl: data, frameworkUrl: 'Build/1b70d3e5428af219687aa2fcf3417377.framework.js', codeUrl: code, streamingAssetsUrl: 'StreamingAssets', companyName: 'Fighting67', productName: 'Fighting Game', productVersion: '0.1.10', devicePixelRatio: Math.min(devicePixelRatio || 1, 2.5), autoSyncPersistentDataPath: true, showBanner: (m, t) => console[t === 'error' ? 'error' : 'warn'](m) }, a => stand(.55 + .05 * a));
       URL.revokeObjectURL(data); URL.revokeObjectURL(code);
       const reg = await sw; if (reg && reg.active) setTimeout(() => fetch('dateien.json').then(r => r.json()).then(l => reg.active.postMessage(l.map(x => new URL(x.split('/').map(encodeURIComponent).join('/'), location.href).href))).catch(() => { }), 25000);
-    } catch (x) { console.error(x); was(L.f); }
+    } catch (x) {
+      console.error(x);   // kurzer Aussetzer von Netz oder Speicher: zweimal von selbst neu versuchen, erst dann melden
+      let n = 9; try { n = +sessionStorage.getItem('fgneu') || 0; sessionStorage.setItem('fgneu', n + 1); } catch (y) { } if (n < 2) setTimeout(() => location.reload(), 1200 + 1800 * n); else was(L.f);
+    }
   }
 })();
 </script>
