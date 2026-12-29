@@ -41,6 +41,13 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 .balken{height:8px;border-radius:4px;background:#1c2347;margin:22px 0 10px;overflow:hidden}
 .balken i{display:block;height:100%;width:0;background:#ffc93c;border-radius:4px;transition:width .2s}
 #was{color:#b7c0e6;font-size:15px;min-height:44px}
+#schloss{margin-top:22px;display:grid;gap:10px;text-align:left}
+#schloss label{color:#b7c0e6;font-size:15px}
+#schloss input{width:100%;font:600 18px/1.2 inherit;font-family:inherit;color:#fff;background:#141a36;border:2px solid #2b3566;border-radius:12px;padding:13px 14px;-webkit-user-select:text;user-select:text;touch-action:auto}
+#schloss input:focus{outline:none;border-color:#6fb4ff}
+#schloss .knopf{margin:0;padding:15px}
+#schloss p{color:#ff9d8a;font-size:15px;min-height:22px}
+@media(max-height:480px){#start.zu{place-items:start center;padding-top:calc(10px + var(--o))}#start.zu img{display:none}#schloss{margin-top:0}}
 #pille{position:absolute;right:calc(18px + var(--r));top:calc(14px + var(--o));padding:8px 14px;border-radius:20px;background:#141a36e6;color:#ffc93c;font-weight:700;font-size:14px;pointer-events:none;font-variant-numeric:tabular-nums}
 #mess{position:fixed;visibility:hidden;padding:var(--o) var(--r) var(--u) var(--l)}
 </style>
@@ -57,7 +64,7 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 </div></main>
 <div id="spiel" hidden>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
-  <div id="start"><div class="mitte"><img src="bilder/symbol-192.png" alt=""><div class="balken"><i id="stand"></i></div><div id="was" role="status"></div></div></div>
+  <div id="start"><div class="mitte"><img src="bilder/symbol-192.png" alt=""><form id="schloss" hidden><label for="wort"></label><input id="wort" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="knopf"></button><p role="alert"></p></form><div class="balken"><i id="stand"></i></div><div id="was" role="status"></div></div></div>
   <div id="pille" hidden></div>
 </div>
 <script>
@@ -67,7 +74,6 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
   const lokal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const app = ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some(m => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true || lokal && !/[?&]seite/.test(location.search);
   const sw = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js').catch(() => null) : Promise.resolve(null);
-  if (app) spielen(); else seite();
 
   // ---------- Im Browser: nur die Anleitung ----------
   function seite() {
@@ -94,9 +100,28 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
     addEventListener('appinstalled', () => { $('unter').textContent = T.weg; $('schritte').hidden = true; });
   }
 
+  // ---------- Passwort ----------
+  // Programm und Daten liegen nur verschlüsselt auf der Seite (AES-256). Der Bau trägt hier Salz, Runden und eine Probe ein. Leer = offen
+  // Gemerkt wird nur der daraus berechnete Schlüssel, nur in dieser App auf diesem Gerät. Ein neues Passwort macht ihn ungültig
+  const SCHLOSS = 'HW5QteJtc9K2W+SLGxEujg==.400000.l6DVfSI/jLad0WI02SKhWIG6TDoIFFoWOz9woRbxvzk=', roh = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const auf = async (k, b) => crypto.subtle.decrypt({ name: 'AES-CBC', iv: b.subarray(0, 16) }, k, b.subarray(16));
+  async function oeffnen() {
+    if (!SCHLOSS) return null; const [salz, runden, probe] = SCHLOSS.split('.');
+    const pruef = async bytes => { try { const k = await crypto.subtle.importKey('raw', bytes, 'AES-CBC', false, ['decrypt']); return new TextDecoder().decode(await auf(k, roh(probe))) === 'FIGHTING GAME' ? k : null; } catch (x) { return null; } };
+    try { const g = localStorage.getItem('fgschloss'); if (g) { const k = await pruef(roh(g)); if (k) return k; } } catch (x) { }
+    const f = $('schloss'), w = $('wort'), b = f.querySelector('button'), p = f.querySelector('p'), T = de ? ['Passwort', 'Spielen', 'Das Passwort stimmt nicht.', 'Wird geprüft'] : ['Password', 'Play', 'Wrong password.', 'Checking'];
+    f.querySelector('label').textContent = T[0]; b.textContent = T[1]; f.hidden = false; $('start').classList.add('zu'); $('start').querySelector('.balken').hidden = $('was').hidden = true;
+    return new Promise(ok => f.onsubmit = async e => {
+      e.preventDefault(); if (b.disabled) return; const wort = w.value.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); if (!wort) { w.focus(); return; } b.disabled = true; b.textContent = T[3]; p.textContent = '';
+      const basis = await crypto.subtle.importKey('raw', new TextEncoder().encode(wort), 'PBKDF2', false, ['deriveBits']), bytes = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: roh(salz), iterations: +runden }, basis, 256)), k = await pruef(bytes);
+      b.disabled = false; b.textContent = T[1]; if (!k) { p.textContent = T[2]; w.select(); return; }
+      try { localStorage.setItem('fgschloss', btoa(String.fromCharCode(...bytes))); } catch (x) { } w.blur(); f.hidden = true; $('start').classList.remove('zu'); $('start').querySelector('.balken').hidden = $('was').hidden = false; ok(k);
+    });
+  }
+
   // ---------- Als App gestartet: das Spiel ----------
   async function spielen() {
-    $('spiel').hidden = false; const was = t => $('was').textContent = t, stand = a => $('stand').style.width = Math.round(a * 100) + '%';
+    $('spiel').hidden = false; const zu = await oeffnen(); const was = t => $('was').textContent = t, stand = a => $('stand').style.width = Math.round(a * 100) + '%';
     const L = de ? { l: 'Spiel wird geladen', e: 'Fast fertig', f: 'Das Spiel konnte nicht starten. Prüf deine Verbindung und öffne die App neu.', a: 'Dein Browser ist zu alt. Bitte aktualisiere dein Gerät.' } : { l: 'Loading game', e: 'Almost there', f: 'The game could not start. Check your connection and reopen the app.', a: 'Your browser is too old. Please update your device.' };
     was(L.l); for (const e of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (x) { }
     window.fgRand = s => { const c = getComputedStyle($('mess')), f = $('unity-canvas').width / Math.max(1, $('unity-canvas').clientWidth); return parseFloat([c.paddingLeft, c.paddingTop, c.paddingRight, c.paddingBottom][s]) * f || 0; };
@@ -110,11 +135,11 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
       if ('serviceWorker' in navigator) await Promise.race([sw.then(() => navigator.serviceWorker.ready), new Promise(r => setTimeout(r, 3000))]); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
       const teile = {}; const zeig = () => { const v = Object.values(teile); stand(.55 * v.reduce((a, x) => a + x[0], 0) / Math.max(1, v.reduce((a, x) => a + x[1], 0))); };
       const hol = async (url, art) => {
-        const r = await fetch(url + '.gz'); if (!r.ok) throw Error(url + ' ' + r.status); const t = teile[url] = [0, +r.headers.get('content-length') || 2e7], l = r.body.getReader(), s = [];
-        for (; ;) { const { done, value } = await l.read(); if (done) break; s.push(value); t[0] += value.length; zeig(); } let b = new Blob(s); const kopf = new Uint8Array(await b.slice(0, 2).arrayBuffer());
+        const r = await fetch(url + (zu ? '.fg' : '.gz')); if (!r.ok) throw Error(url + ' ' + r.status); const t = teile[url] = [0, +r.headers.get('content-length') || 2e7], l = r.body.getReader(), s = [];
+        for (; ;) { const { done, value } = await l.read(); if (done) break; s.push(value); t[0] += value.length; zeig(); } let b = new Blob(s); if (zu) b = new Blob([await auf(zu, new Uint8Array(await b.arrayBuffer()))]); const kopf = new Uint8Array(await b.slice(0, 2).arrayBuffer());
         if (kopf[0] === 31 && kopf[1] === 139) b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return URL.createObjectURL(new Blob([b], { type: art }));   // manche Server entpacken schon selbst
       };
-      const [data, code] = await Promise.all([hol('Build/3d37301dc60c2147b1775c957adab90f.data', 'application/octet-stream'), hol('Build/9f2d6db774d9f63198d04fb55240bbc7.wasm', 'application/wasm')]); was(L.e);
+      const [data, code] = await Promise.all([hol('Build/1505e4cc4c97a3aea2e096de7026e47c.data', 'application/octet-stream'), hol('Build/c3e0b8ee00c2271b44c22ae8c042d7ed.wasm', 'application/wasm')]); was(L.e);
       await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'Build/d7da169095c511c5cc7a5aeaa8090d48.loader.js'; s.onload = ok; s.onerror = nein; document.body.appendChild(s); });
       window.fg = await createUnityInstance($('unity-canvas'), { dataUrl: data, frameworkUrl: 'Build/1b70d3e5428af219687aa2fcf3417377.framework.js', codeUrl: code, streamingAssetsUrl: 'StreamingAssets', companyName: 'Fighting67', productName: 'Fighting Game', productVersion: '0.1.10', devicePixelRatio: Math.min(devicePixelRatio || 1, 2.5), autoSyncPersistentDataPath: true, showBanner: (m, t) => console[t === 'error' ? 'error' : 'warn'](m) }, a => stand(.55 + .05 * a));
       URL.revokeObjectURL(data); URL.revokeObjectURL(code);
@@ -124,6 +149,8 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
       let n = 9; try { n = +sessionStorage.getItem('fgneu') || 0; sessionStorage.setItem('fgneu', n + 1); } catch (y) { } if (n < 2) setTimeout(() => location.reload(), 1200 + 1800 * n); else was(L.f);
     }
   }
+
+  if (app) spielen(); else seite();
 })();
 </script>
 </body>
