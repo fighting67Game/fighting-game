@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Fighting Game</title>
+<meta name="description" content="Kostenloses 3D-Kampfspiel. Zum Home-Bildschirm hinzufügen und losspielen.">
+<meta name="theme-color" content="#070a18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fighting Game">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bilder/symbol-192.png">
+<link rel="apple-touch-icon" href="bilder/symbol-180.png">
+<style>
+:root{--l:env(safe-area-inset-left,0px);--o:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--u:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#070a18;color:#eef1ff;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+#info{min-height:100%;display:flex;flex-direction:column;align-items:center;padding:0 calc(22px + var(--r)) calc(28px + var(--u)) calc(22px + var(--l))}
+#info .bande{align-self:stretch;margin:0 calc(-22px - var(--r)) 0 calc(-22px - var(--l));height:calc(clamp(120px,27vh,260px) + var(--o));background:url(bilder/titel.jpg) 14% top/auto 200%}
+@media(min-width:1100px){#info .bande{background-size:100% auto}}
+#info .kern{width:100%;max-width:440px}
+#info img.sym{width:84px;height:84px;border-radius:19px;display:block;margin-top:-42px;outline:5px solid #070a18}
+h1{font-size:32px;line-height:1.1;margin:14px 0 6px;font-weight:800;font-style:italic;letter-spacing:.3px}
+.unter{color:#b7c0e6;margin-bottom:24px}
+ol{list-style:none;padding:0;display:grid;gap:10px;counter-reset:s}
+ol li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;background:#141a36;border-radius:14px;padding:13px 14px}
+ol li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:#ffc93c;color:#1a1300;font-weight:800;display:grid;place-items:center}
+li svg{width:20px;height:20px;vertical-align:-4px;stroke:#6fb4ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+b{color:#fff}
+.knopf{width:100%;border:0;border-radius:14px;background:#ffc93c;color:#1a1300;font:800 19px/1 inherit;font-family:inherit;padding:18px;cursor:pointer;margin-bottom:14px}
+.knopf:focus-visible{outline:3px solid #6fb4ff;outline-offset:3px}
+.hinweis{color:#8f9ac8;font-size:14px;margin-top:18px}
+#spiel{position:fixed;inset:0;background:#070a18;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+#start{position:absolute;inset:0;display:grid;place-items:center;background:#070a18;transition:opacity .4s}
+#start .mitte{width:min(320px,70vw);text-align:center}
+#start img{width:84px;border-radius:19px}
+.balken{height:8px;border-radius:4px;background:#1c2347;margin:22px 0 10px;overflow:hidden}
+.balken i{display:block;height:100%;width:0;background:#ffc93c;border-radius:4px;transition:width .2s}
+#was{color:#b7c0e6;font-size:15px;min-height:44px}
+#pille{position:absolute;right:calc(18px + var(--r));top:calc(14px + var(--o));padding:8px 14px;border-radius:20px;background:#141a36e6;color:#ffc93c;font-weight:700;font-size:14px;pointer-events:none;font-variant-numeric:tabular-nums}
+#mess{position:fixed;visibility:hidden;padding:var(--o) var(--r) var(--u) var(--l)}
+</style>
+</head>
+<body>
+<div id="mess"></div>
+<main id="info" hidden><div class="bande" role="img" aria-label="Die Kämpfer"></div><div class="kern">
+  <img class="sym" src="bilder/symbol-192.png" alt="">
+  <h1>Fighting Game</h1>
+  <p class="unter" id="unter"></p>
+  <button class="knopf" id="install" hidden></button>
+  <ol id="schritte"></ol>
+  <p class="hinweis" id="hinweis"></p>
+</div></main>
+<div id="spiel" hidden>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="start"><div class="mitte"><img src="bilder/symbol-192.png" alt=""><div class="balken"><i id="stand"></i></div><div id="was" role="status"></div></div></div>
+  <div id="pille" hidden></div>
+</div>
+<script>
+(() => {
+  const $ = i => document.getElementById(i), de = (navigator.language || 'de').toLowerCase().startsWith('de'); document.documentElement.lang = de ? 'de' : 'en';
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, android = /Android/.test(ua), drin = /Instagram|FBAN|FBAV|TikTok|musical_ly|Snapchat|Line\/|; wv\)/.test(ua);
+  const lokal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const app = ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some(m => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true || lokal && !/[?&]seite/.test(location.search);
+  const sw = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js').catch(() => null) : Promise.resolve(null);
+  if (app) spielen(); else seite();
+
+  // ---------- Im Browser: nur die Anleitung ----------
+  function seite() {
+    $('info').hidden = false;
+    const teilen = '<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>', plus = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>', punkte = '<svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg>';
+    const T = de ? {
+      u: 'Füg das Spiel als App hinzu, dann kann es losgehen. Es ist kostenlos.', k: 'Als App installieren',
+      drin: ['Tippe oben auf das Menü <b>•••</b>', 'Wähle <b>Im Browser öffnen</b>', 'Folge dort der Anleitung'],
+      ios: ['Tippe auf <b>Teilen</b> ' + teilen + ' (manchmal erst auf <b>•••</b>)', 'Wähle <b>Zum Home-Bildschirm</b> ' + plus, 'Tippe auf <b>Hinzufügen</b> und öffne das Spiel über das neue Symbol'],
+      android: ['Tippe im Browser auf das Menü ' + punkte, 'Wähle <b>App installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>', 'Öffne das Spiel über das neue Symbol'],
+      pc: ['Öffne diese Seite in <b>Chrome</b> oder <b>Edge</b>', 'Klick rechts in der Adresszeile auf <b>Installieren</b> ' + plus, 'Am Mac geht es auch in Safari: <b>Ablage</b>, dann <b>Zum Dock hinzufügen</b>'],
+      h: 'Beim ersten Start wird das Spiel geladen. Nimm dafür am besten WLAN.', weg: 'Fertig! Öffne das Spiel jetzt über das neue Symbol.'
+    } : {
+      u: 'Add the game as an app and start playing. It is free.', k: 'Install app',
+      drin: ['Tap the <b>•••</b> menu at the top', 'Choose <b>Open in browser</b>', 'Follow the steps there'],
+      ios: ['Tap <b>Share</b> ' + teilen + ' (you may need <b>•••</b> first)', 'Choose <b>Add to Home Screen</b> ' + plus, 'Tap <b>Add</b> and open the game from the new icon'],
+      android: ['Tap the browser menu ' + punkte, 'Choose <b>Install app</b> or <b>Add to Home screen</b>', 'Open the game from the new icon'],
+      pc: ['Open this page in <b>Chrome</b> or <b>Edge</b>', 'Click <b>Install</b> ' + plus + ' at the right of the address bar', 'On a Mac, Safari works too: <b>File</b>, then <b>Add to Dock</b>'],
+      h: 'The game downloads on first start, so Wi-Fi is best.', weg: 'Done! Open the game from the new icon.'
+    };
+    $('unter').textContent = T.u; $('hinweis').textContent = T.h; $('install').textContent = T.k; $('schritte').innerHTML = (drin ? T.drin : ios ? T.ios : android ? T.android : T.pc).map(s => '<li><span>' + s + '</span></li>').join('');
+    let frage; addEventListener('beforeinstallprompt', e => { e.preventDefault(); frage = e; $('install').hidden = false; $('schritte').hidden = true; });
+    $('install').onclick = async () => { if (!frage) return; frage.prompt(); const w = await frage.userChoice; if (w.outcome !== 'accepted') $('schritte').hidden = false; frage = null; $('install').hidden = true; };
+    addEventListener('appinstalled', () => { $('unter').textContent = T.weg; $('schritte').hidden = true; });
+  }
+
+  // ---------- Als App gestartet: das Spiel ----------
+  async function spielen() {
+    $('spiel').hidden = false; const was = t => $('was').textContent = t, stand = a => $('stand').style.width = Math.round(a * 100) + '%';
+    const L = de ? { l: 'Spiel wird geladen', e: 'Fast fertig', f: 'Das Spiel konnte nicht starten. Prüf deine Verbindung und öffne die App neu.', a: 'Dein Browser ist zu alt. Bitte aktualisiere dein Gerät.' } : { l: 'Loading game', e: 'Almost there', f: 'The game could not start. Check your connection and reopen the app.', a: 'Your browser is too old. Please update your device.' };
+    was(L.l); for (const e of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (x) { }
+    window.fgRand = s => { const c = getComputedStyle($('mess')), f = $('unity-canvas').width / Math.max(1, $('unity-canvas').clientWidth); return parseFloat([c.paddingLeft, c.paddingTop, c.paddingRight, c.paddingBottom][s]) * f || 0; };
+    let bereit = false; window.fgLaden = a => { if (!bereit) { if (a >= 0) stand(.6 + .38 * a); return; } $('pille').hidden = a < 0; if (a >= 0) $('pille').textContent = (de ? 'Lädt ' : 'Loading ') + Math.round(a * 100) + ' %'; };
+    window.fgBereit = () => { bereit = true; stand(1); $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 450); };
+    const wach = async () => { try { if (document.visibilityState === 'visible' && navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (x) { } }; document.addEventListener('visibilitychange', wach); addEventListener('pointerdown', wach, { once: true });
+    if (typeof DecompressionStream === 'undefined' || typeof WebAssembly === 'undefined') { was(L.a); return; }
+    // Nur WebGPU braucht das Anhalten von WebAssembly. Ohne läuft das Spiel in allen Browsern auf demselben Weg
+    try { delete WebAssembly.promising; delete WebAssembly.Suspending; } catch (x) { }
+    try {
+      if ('serviceWorker' in navigator) await Promise.race([sw.then(() => navigator.serviceWorker.ready), new Promise(r => setTimeout(r, 3000))]); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+      const teile = {}; const zeig = () => { const v = Object.values(teile); stand(.55 * v.reduce((a, x) => a + x[0], 0) / Math.max(1, v.reduce((a, x) => a + x[1], 0))); };
+      const hol = async (url, art) => {
+        const r = await fetch(url + '.gz'); if (!r.ok) throw Error(url + ' ' + r.status); const t = teile[url] = [0, +r.headers.get('content-length') || 2e7], l = r.body.getReader(), s = [];
+        for (; ;) { const { done, value } = await l.read(); if (done) break; s.push(value); t[0] += value.length; zeig(); } let b = new Blob(s); const kopf = new Uint8Array(await b.slice(0, 2).arrayBuffer());
+        if (kopf[0] === 31 && kopf[1] === 139) b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return URL.createObjectURL(new Blob([b], { type: art }));   // manche Server entpacken schon selbst
+      };
+      const [data, code] = await Promise.all([hol('Build/d8c965917be53193f352a908104b2132.data', 'application/octet-stream'), hol('Build/b12b64f2b35c2420c3cd2b337a23e641.wasm', 'application/wasm')]); was(L.e);
+      await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'Build/e178fb40bb2fc8c3dd6ce970c4dfe445.loader.js'; s.onload = ok; s.onerror = nein; document.body.appendChild(s); });
+      window.fg = await createUnityInstance($('unity-canvas'), { dataUrl: data, frameworkUrl: 'Build/1b70d3e5428af219687aa2fcf3417377.framework.js', codeUrl: code, streamingAssetsUrl: 'StreamingAssets', companyName: 'Fighting67', productName: 'Fighting Game', productVersion: '0.1.10', devicePixelRatio: Math.min(devicePixelRatio || 1, 2.5), autoSyncPersistentDataPath: true, showBanner: (m, t) => console[t === 'error' ? 'error' : 'warn'](m) }, a => stand(.55 + .05 * a));
+      URL.revokeObjectURL(data); URL.revokeObjectURL(code);
+      const reg = await sw; if (reg && reg.active) setTimeout(() => fetch('dateien.json').then(r => r.json()).then(l => reg.active.postMessage(l.map(x => new URL(x.split('/').map(encodeURIComponent).join('/'), location.href).href))).catch(() => { }), 25000);
+    } catch (x) { console.error(x); was(L.f); }
+  }
+})();
+</script>
+</body>
+</html>
