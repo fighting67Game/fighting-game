@@ -123,7 +123,7 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
   async function spielen() {
     $('spiel').hidden = false; const zu = await oeffnen(); const was = t => $('was').textContent = t, stand = a => $('stand').style.width = Math.round(a * 100) + '%';
     const L = de ? { l: 'Spiel wird geladen', e: 'Fast fertig', f: 'Das Spiel konnte nicht starten. Prüf deine Verbindung und öffne die App neu.', a: 'Dein Browser ist zu alt. Bitte aktualisiere dein Gerät.' } : { l: 'Loading game', e: 'Almost there', f: 'The game could not start. Check your connection and reopen the app.', a: 'Your browser is too old. Please update your device.' };
-    was(L.l); for (const e of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (x) { }
+    was(L.l); for (const e of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault()); try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (x) { }
     window.fgRand = s => { const c = getComputedStyle($('mess')), f = $('unity-canvas').width / Math.max(1, $('unity-canvas').clientWidth); return parseFloat([c.paddingLeft, c.paddingTop, c.paddingRight, c.paddingBottom][s]) * f || 0; };
     let bereit = false; window.fgLaden = a => { if (!bereit) { if (a >= 0) stand(.6 + .38 * a); return; } $('pille').hidden = a < 0; if (a >= 0) $('pille').textContent = (de ? 'Lädt ' : 'Loading ') + Math.round(a * 100) + ' %'; };
     window.fgBereit = () => { bereit = true; try { sessionStorage.removeItem('fgneu'); } catch (x) { } stand(1); $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 450); };
